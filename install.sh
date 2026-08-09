@@ -72,6 +72,25 @@ matches_target() {
   esac
 }
 
+# AGENTS.md body text is distinctive enough to trust on its own, even from a
+# pre-marker install (older commits wrote the same body without the marker
+# line). CLAUDE.md's body is generic — it is byte-identical to this repo's
+# OWN root CLAUDE.md — so an unmarked CLAUDE.md is only trusted when paired
+# with a sibling AGENTS.md in the same directory that itself looks
+# installer-owned; that pairing is always true for a real installer output
+# and reliably false for this repo's own root files.
+looks_like_our_agents() {
+  [ -f "$1" ] || return 1
+  [ "$(head -n1 "$1")" = "$POINTER_MARKER" ] && return 0
+  grep -qF "The make-font skill is installed in this project at" "$1" 2>/dev/null
+}
+looks_like_our_claude() {
+  [ -f "$1" ] || return 1
+  [ "$(head -n1 "$1")" = "$POINTER_MARKER" ] && return 0
+  grep -qF "The instructions for this project live in **[AGENTS.md](./AGENTS.md)**" "$1" 2>/dev/null \
+    && looks_like_our_agents "$(dirname "$1")/AGENTS.md"
+}
+
 # --------------------------------------------------------------- uninstall
 if [ "$UNINSTALL" -eq 1 ]; then
   bold "Removing $SKILL"
@@ -83,14 +102,14 @@ if [ "$UNINSTALL" -eq 1 ]; then
       rm -rf "$dir/$SKILL"; ok "$name — removed $dir/$SKILL"; found=1
     fi
   done
-  # Only remove AGENTS.md/CLAUDE.md if this installer wrote them — the
-  # marker check means a project's own pre-existing files are never touched.
+  # Only remove AGENTS.md/CLAUDE.md if this installer wrote them, marked or
+  # not — never a project's own pre-existing files.
   if [ "$SCOPE" = "project" ]; then
-    for f in AGENTS.md CLAUDE.md; do
-      if [ -f "./$f" ] && [ "$(head -n1 "./$f")" = "$POINTER_MARKER" ]; then
-        rm -f "./$f"; ok "removed ./$f"; found=1
-      fi
-    done
+    rm_agents=0; rm_claude=0
+    looks_like_our_agents "./AGENTS.md" && rm_agents=1
+    looks_like_our_claude "./CLAUDE.md" && rm_claude=1
+    [ "$rm_agents" -eq 1 ] && { rm -f "./AGENTS.md"; ok "removed ./AGENTS.md"; found=1; }
+    [ "$rm_claude" -eq 1 ] && { rm -f "./CLAUDE.md"; ok "removed ./CLAUDE.md"; found=1; }
   fi
   [ "$found" -eq 1 ] || dim "  nothing installed"
   exit 0
