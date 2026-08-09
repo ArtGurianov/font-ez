@@ -21,7 +21,14 @@ def components(m):
     return out
 
 comps = components(mask)
-med_h = np.median([c['h'] for c in comps if c['h'] > 30])
+if not comps:
+    sys.exit(f"no components found at THRESH={THRESH} — cfg.py may have been "
+             f"hand-edited with a bad THRESH/INVERT; rerun 00_calibrate.py")
+# Same relative floor as 00_calibrate.py's med_h, not a fixed pixel count —
+# an absolute floor here disagreed with stage 0 on low-resolution sheets and
+# could go NaN when every component was under it.
+all_h = [c['h'] for c in comps]
+med_h = float(np.median([h for h in all_h if h > 0.3*np.median(all_h)]))
 
 # ---------- de-merge vertically fused components ----------
 def demerge(c):

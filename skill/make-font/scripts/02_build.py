@@ -271,6 +271,16 @@ def gname(ch):
                              '5':'five','6':'six','7':'seven','8':'eight','9':'nine'}[ch]
     return 'uni%04X' % ord(ch)
 
+# A HOMOGLYPH mapping is only valid when its Latin target is itself drawn on
+# the sheet (i.e. present in G). Decide validity against G — not against the
+# glyphset being built below — so it doesn't depend on iteration order; an
+# invalid mapping must not cost the Cyrillic character its own outline.
+valid_homoglyph = {cy: la for cy, la in HOMOGLYPH.items() if la in G}
+for cy, la in HOMOGLYPH.items():
+    if cy not in valid_homoglyph:
+        print(f"warning: HOMOGLYPH {cy}->{la} skipped ({la} not on the sheet); "
+              f"{cy} keeps its own drawn outline")
+
 order = ['.notdef', 'space']
 glyphset, widths, cmap = {}, {'.notdef':560, 'space':SPACE_ADV}, {32:'space'}
 
@@ -278,7 +288,7 @@ pen = TTGlyphPen(None); glyphset['.notdef'] = pen.glyph()
 pen = TTGlyphPen(None); glyphset['space']   = pen.glyph()
 
 for ch, g in sorted(G.items(), key=lambda kv: ord(kv[0])):
-    if ch in HOMOGLYPH:  continue
+    if ch in valid_homoglyph:  continue
     n = gname(ch); order.append(n)
     tp = TTGlyphPen(None); cp = Cu2QuPen(tp, max_err=CU2QU_ERR)
     for c in g['fpath']:
@@ -292,17 +302,11 @@ for ch, g in sorted(G.items(), key=lambda kv: ord(kv[0])):
     widths[n] = g['width']
     cmap[ord(ch)] = n
 
-homoglyph_used = 0
-for cy, la in HOMOGLYPH.items():
-    n = gname(la)
-    if n in glyphset:
-        cmap[ord(cy)] = n
-        homoglyph_used += 1
-    else:
-        print(f"warning: HOMOGLYPH {cy}->{la} skipped ({la} not on the sheet)")
+for cy, la in valid_homoglyph.items():
+    cmap[ord(cy)] = gname(la)
 cmap[160] = 'space'
 print(f"outlines: {len(glyphset)}   codepoints mapped: {len(cmap)}   "
-      f"shared via homoglyph: {homoglyph_used}")
+      f"shared via homoglyph: {len(valid_homoglyph)}")
 
 # ---------------------------------------------------------------- assemble
 allys = []

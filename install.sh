@@ -114,6 +114,7 @@ fi
 echo
 bold "Installing $SKILL ($SCOPE scope)"
 INSTALLED=0
+FIRST_DIR=""
 for entry in "${CANDIDATES[@]}"; do
   IFS='|' read -r name marker dir <<< "$entry"
   matches_target "$name" || continue
@@ -136,6 +137,7 @@ for entry in "${CANDIDATES[@]}"; do
   cp -R "$SRC" "$dir/$SKILL"
   ok "$name -> $dir/$SKILL"
   INSTALLED=1
+  [ -n "$FIRST_DIR" ] || FIRST_DIR="$dir/$SKILL"
 done
 
 if [ "$INSTALLED" -eq 0 ]; then
@@ -145,11 +147,33 @@ if [ "$INSTALLED" -eq 0 ]; then
   exit 1
 fi
 
-# project scope also drops the instruction files at the repo root
-if [ "$SCOPE" = "project" ] && [ "$LIST" -eq 0 ]; then
-  for f in AGENTS.md CLAUDE.md; do
-    [ -e "./$f" ] || { cp "$HERE/$f" "./$f"; ok "wrote ./$f"; }
-  done
+# project scope also drops pointer files at the repo root. These can't just
+# be a copy of $HERE's own AGENTS.md/CLAUDE.md — that file links to
+# ./skill/make-font/REFERENCE.md, a path that only exists in THIS repo. The
+# skill actually landed under e.g. .claude/skills/make-font/ in the target
+# project, so the pointer has to reference wherever it actually landed.
+if [ "$SCOPE" = "project" ] && [ "$LIST" -eq 0 ] && [ -n "$FIRST_DIR" ]; then
+  REL_DIR="${FIRST_DIR#"$ROOT"/}"
+  if [ ! -e "./AGENTS.md" ]; then
+    cat > "./AGENTS.md" <<EOF
+# AGENTS.md
+
+The make-font skill is installed in this project at
+[$REL_DIR/REFERENCE.md]($REL_DIR/REFERENCE.md). Read that file for the full
+spec, rationale and gotcha table before changing anything about how the
+skill is invoked.
+EOF
+    ok "wrote ./AGENTS.md"
+  fi
+  if [ ! -e "./CLAUDE.md" ]; then
+    cat > "./CLAUDE.md" <<'EOF'
+# CLAUDE.md
+
+The instructions for this project live in **[AGENTS.md](./AGENTS.md)**. Read
+that file.
+EOF
+    ok "wrote ./CLAUDE.md"
+  fi
 fi
 
 [ "$LIST" -eq 1 ] && { echo; dim "nothing was written (--list)"; exit 0; }

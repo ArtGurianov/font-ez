@@ -174,7 +174,13 @@ for x, y, w, h, a in main:
     t, b = robust_extent(sub, 0.06)
     rh = b - t + 1
     if rh > 4: ratios.append(h / rh)
-ROUGH = float(np.median(ratios))
+if ratios:
+    ROUGH = float(np.median(ratios))
+else:
+    ROUGH = 1.15   # mid-range default; see the note printed below
+    print("note: roughness could not be measured (every component's robust "
+          "height was <=4px — glyphs may be too small to resolve reliably); "
+          "falling back to a moderate roughness assumption")
 
 # baseline scatter: how much of it is real drift vs drips
 line0 = [c for c in main if abs((c[1]+c[3]/2) - centres[0]) < 0.5*med_h]

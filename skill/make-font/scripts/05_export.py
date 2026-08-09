@@ -1,6 +1,6 @@
 import os
 from fontTools.ttLib import TTFont
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, features
 import sys, os; sys.path.insert(0, os.getcwd())   # cfg.py lives in the working dir
 from cfg import *
 
@@ -28,6 +28,14 @@ rows = [r for r in [
     *[sample(chars) for _, _, chars in LINES],
     sample("–—…•«»"),
 ] if r]
+
+if not features.check_feature('raqm'):
+    print("warning: Pillow has no raqm/harfbuzz support in this environment — "
+          "specimen.png below will render with NO OpenType shaping at all, so "
+          "GPOS kerning will NOT be visible in it. Install libraqm and "
+          "reinstall Pillow to fix the specimen, or verify kerning instead by "
+          "opening preview.html in a browser, which shapes with the browser's "
+          "own text engine regardless of this warning.")
 
 fnt = ImageFont.truetype(FINAL['ttf'], 46, layout_engine=ImageFont.Layout.RAQM)
 img = Image.new('L', (1500, 90*len(rows)+40), 255)

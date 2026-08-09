@@ -213,12 +213,26 @@ Verify kerning before shipping:
 |---|---|
 | `H+H`, `n+n`, `o+o` | 0 — control pairs must stay neutral |
 | `T+A`, `L+T` | strongly negative, −110…−140 |
-| `T+period`, `F+comma` | at or near the clamp |
+| `T+period`, `F+comma` | at or near the clamp (when those Latin letters are on the sheet) |
 | punctuation-to-punctuation | well under half of pairs, mean around −25 |
 | `nnnooommm` rendered | width unchanged versus unkerned |
 
+The first two rows are structural — they follow from how the target is
+calibrated and clamped (`04_kern.py`'s `TARGET`/`MINK`), and held on every
+sheet tested during hardening, including sheets rendered from plain system
+fonts. The punctuation-to-punctuation figure is different: it was measured
+once, on this skill's original hand-drawn reference sheet, and is guidance
+for what a well-balanced face tends to look like, not a threshold every sheet
+must hit. A face built from crisp, geometric letterforms can legitimately
+kern more punctuation pairs, and by larger magnitudes, than a loosely-drawn
+one — that reflects the input, not a bug in the pipeline. Treat a large
+deviation as a prompt to look at the specimen, not as a failure on its own.
+
 Render a specimen and look at it. Check polarity, baseline, punctuation
-alignment, and that no pair collides.
+alignment, and that no pair collides. If the environment's Pillow lacks
+`raqm` support, `05_export.py` says so explicitly — `specimen.png` won't show
+kerning at all in that case; use `preview.html` in a browser instead, which
+shapes independently of Pillow.
 
 ---
 
@@ -392,8 +406,10 @@ guides, and a before/after comparison if normalization was significant.
 No automated CI yet; verify a change against this fixture matrix by hand.
 `tools/make_fixtures.py` (see the repo `README.md`) generates six sheets from
 a system font, plus a seventh that is the first sheet's ink polarity
-inverted — run all seven pipeline stages against each and require exit 0 or
-a readable, actionable error:
+inverted. Run each sheet through the seven pipeline stages in order, stage
+00 through 05, stopping wherever the sheet legitimately can't go further —
+require exit 0 at the end, or a readable, actionable error partway through;
+never a traceback:
 
 | Sheet | Exercises |
 |---|---|
@@ -402,7 +418,7 @@ a readable, actionable error:
 | Latin only | `CYRLC` fallback — the common single-script case |
 | Cyrillic only | `HOMOGLYPH` default, Cyrillic `CONTROL` pairs |
 | Uppercase only | `LATLC`/`LATASC` fallbacks + the `0.72` assumption |
-| Digits only (10 glyphs) | plateau selection must not apply a count floor |
+| Digits only (10 glyphs) | plateau selection must not apply a count floor; **expected to stop at stage 4** — no letters means no kerning control pair, and `04_kern.py` refusing cleanly there (rather than raising inside `min()`) is the pass condition, not a failure |
 | Letters, no punctuation | conditional derivation in stage 3 |
 
 Per-run checks:
@@ -415,10 +431,14 @@ Per-run checks:
 - Any `0.72` fallback or skipped derivation appears in that stage's output.
 - Output TTF: `GPOS` present, `cmap` has no dangling glyph names,
   `hmtx[n].lsb == glyf[n].xMin` for every non-empty glyph.
-- Kerning: `H+H`/`n+n`/`o+o` = 0, `T+A` and `L+T` strongly negative,
-  punctuation-to-punctuation well under half of pairs. A sheet with no full
-  control pair (e.g. digits-only) should refuse cleanly at stage 4 naming
-  which glyphs it needed, not raise inside `min()`.
+- Kerning: `H+H`/`n+n`/`o+o` = 0 and `T+A`/`L+T` strongly negative on every
+  fixture that has those letters — these are structural, see
+  [Step 4](#step-4--build-derive-kern-export). The punctuation-to-punctuation
+  figure is guidance from the hand-drawn reference face, not a per-fixture
+  assertion — system-font fixtures kern more punctuation pairs, and more
+  strongly, without that indicating a defect. A sheet with no full control
+  pair (e.g. digits-only) should refuse cleanly at stage 4 naming which
+  glyphs it needed, not raise inside `min()`.
 - Open `preview.html` and look at `specimen.png` — polarity, baseline and
   punctuation alignment by eye. Mandatory for the uppercase-only and
   digits-only fixtures, where metric fallbacks are in play.

@@ -69,8 +69,9 @@ python3 -m venv .venv
 .venv/bin/python tools/make_fixtures.py        # writes ./fixtures/*.png
 ```
 
-For each generated sheet, run all seven stages from a scratch working
-directory:
+For each generated sheet, run the seven stages in order from a scratch
+working directory, stopping wherever the sheet legitimately can't go
+further:
 
 ```bash
 cd /path/to/scratch/dir
@@ -84,9 +85,12 @@ python3 /path/to/font-ez/skill/make-font/scripts/04_kern.py
 python3 /path/to/font-ez/skill/make-font/scripts/05_export.py
 ```
 
-Require exit 0 or a readable, actionable error — never a traceback. Per-run
-assertions and the full fixture-to-finding mapping are documented under
-Verification in `REFERENCE.md`.
+Require exit 0 at the end, or a readable, actionable error partway through —
+never a traceback. The `digits_only` fixture is expected to refuse at stage 4
+(no letters means no kerning control pair); that's the pass condition for
+that fixture, not a failure. Per-run assertions and the full
+fixture-to-finding mapping are documented under Verification in
+`REFERENCE.md`.
 
 ## License
 
