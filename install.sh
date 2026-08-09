@@ -15,6 +15,10 @@ set -euo pipefail
 SKILL="make-font"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="$HERE/skill/$SKILL"
+# Marks the AGENTS.md/CLAUDE.md pointer files this script writes at a project
+# root, so --uninstall can tell them apart from a project's own same-named
+# files and never delete something it didn't create.
+POINTER_MARKER="<!-- font-ez:$SKILL installer-generated pointer -->"
 
 SCOPE="user"
 TARGET="all"
@@ -79,6 +83,15 @@ if [ "$UNINSTALL" -eq 1 ]; then
       rm -rf "$dir/$SKILL"; ok "$name — removed $dir/$SKILL"; found=1
     fi
   done
+  # Only remove AGENTS.md/CLAUDE.md if this installer wrote them — the
+  # marker check means a project's own pre-existing files are never touched.
+  if [ "$SCOPE" = "project" ]; then
+    for f in AGENTS.md CLAUDE.md; do
+      if [ -f "./$f" ] && [ "$(head -n1 "./$f")" = "$POINTER_MARKER" ]; then
+        rm -f "./$f"; ok "removed ./$f"; found=1
+      fi
+    done
+  fi
   [ "$found" -eq 1 ] || dim "  nothing installed"
   exit 0
 fi
@@ -156,6 +169,7 @@ if [ "$SCOPE" = "project" ] && [ "$LIST" -eq 0 ] && [ -n "$FIRST_DIR" ]; then
   REL_DIR="${FIRST_DIR#"$ROOT"/}"
   if [ ! -e "./AGENTS.md" ]; then
     cat > "./AGENTS.md" <<EOF
+$POINTER_MARKER
 # AGENTS.md
 
 The make-font skill is installed in this project at
@@ -166,7 +180,8 @@ EOF
     ok "wrote ./AGENTS.md"
   fi
   if [ ! -e "./CLAUDE.md" ]; then
-    cat > "./CLAUDE.md" <<'EOF'
+    cat > "./CLAUDE.md" <<EOF
+$POINTER_MARKER
 # CLAUDE.md
 
 The instructions for this project live in **[AGENTS.md](./AGENTS.md)**. Read

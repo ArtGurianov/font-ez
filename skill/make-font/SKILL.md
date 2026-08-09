@@ -86,8 +86,9 @@ python3 scripts/02_build.py && python3 scripts/03_derive.py \
 ```
 
 Verify kerning before shipping: control pairs `H+H`, `n+n`, `o+o` must be 0;
-`T+A` and `L+T` strongly negative; punctuation-to-punctuation well under half of
-pairs. Render a specimen and actually look at it.
+`T+A` and `L+T` strongly negative. Punctuation-to-punctuation kerning varies
+with what's actually drawn — see `REFERENCE.md` before treating a given
+fraction or magnitude as a target. Render a specimen and actually look at it.
 
 ## The three tiers
 
